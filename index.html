@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduPoll Live - Sondage de Compréhension</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Chart.js pour les résultats -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f4f1ea; /* Sable très clair */
+        }
+        .btn-option {
+            transition: transform 0.2s, background-color 0.2s;
+        }
+        .btn-option:active {
+            transform: scale(0.95);
+        }
+        .bg-sand { background-color: #e5d3b3; }
+        .text-blue-school { color: #1e3a8a; }
+        .bg-blue-school { background-color: #1e3a8a; }
+        
+        /* Animation de vote */
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .waiting-animation { animation: pulse-soft 2s infinite; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Navigation Bar -->
+    <nav class="bg-blue-school text-white p-4 shadow-md flex justify-between items-center">
+        <h1 class="text-xl font-bold flex items-center gap-2">
+            🎓 EduPoll <span class="text-sm font-light hidden sm:inline">| Direct</span>
+        </h1>
+        <div class="flex bg-white/10 rounded-lg p-1">
+            <button onclick="switchView('prof')" id="btn-prof" class="px-4 py-1 rounded-md bg-white text-blue-800 font-semibold shadow">👨‍🏫 Professeur</button>
+            <button onclick="switchView('eleve')" id="btn-eleve" class="px-4 py-1 rounded-md text-white">📱 Élève</button>
+        </div>
+    </nav>
+
+    <main class="container mx-auto p-4 max-w-4xl">
+
+        <!-- VUE PROFESSEUR -->
+        <section id="view-prof" class="space-y-6">
+            <div class="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                <h2 class="text-xl font-semibold mb-4 text-blue-school border-b pb-2">Création de la Question (إنشاء السؤال)</h2>
+                <div class="space-y-4">
+                    <input type="text" id="prof-question" placeholder="Entrez votre question ici..." class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="flex items-center gap-2 bg-gray-50 p-2 rounded border">
+                            <input type="radio" name="correct-choice" value="A" id="checkA" checked>
+                            <label for="checkA" class="font-bold text-red-600">A:</label>
+                            <input type="text" id="optA" placeholder="Réponse A" class="w-full bg-transparent outline-none">
+                        </div>
+                        <div class="flex items-center gap-2 bg-gray-50 p-2 rounded border">
+                            <input type="radio" name="correct-choice" value="B" id="checkB">
+                            <label for="checkB" class="font-bold text-blue-600">B:</label>
+                            <input type="text" id="optB" placeholder="Réponse B" class="w-full bg-transparent outline-none">
+                        </div>
+                        <div class="flex items-center gap-2 bg-gray-50 p-2 rounded border">
+                            <input type="radio" name="correct-choice" value="C" id="checkC">
+                            <label for="checkC" class="font-bold text-green-600">C:</label>
+                            <input type="text" id="optC" placeholder="Réponse C" class="w-full bg-transparent outline-none">
+                        </div>
+                        <div class="flex items-center gap-2 bg-gray-50 p-2 rounded border">
+                            <input type="radio" name="correct-choice" value="D" id="checkD">
+                            <label for="checkD" class="font-bold text-yellow-600">D:</label>
+                            <input type="text" id="optD" placeholder="Réponse D" class="w-full bg-transparent outline-none">
+                        </div>
+                    </div>
+
+                    <div class="flex gap-4 pt-4">
+                        <button onclick="broadcastQuestion()" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg shadow-lg transition duration-200">
+                            🚀 Diffuser (نشر السؤال)
+                        </button>
+                        <button onclick="resetPoll()" class="bg-gray-400 hover:bg-gray-500 text-white px-6 py-3 rounded-lg">
+                            🔄 Réinitialiser
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Graphique -->
+                <div class="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold mb-4 text-blue-school">Résultats en Direct (نتائج مباشرة)</h3>
+                    <div class="h-64 relative">
+                        <canvas id="resultsChart"></canvas>
+                    </div>
+                </div>
+                <!-- Stats -->
+                <div class="bg-blue-school text-white p-6 rounded-xl shadow-sm flex flex-col justify-center items-center text-center">
+                    <h3 class="text-lg font-medium opacity-80 mb-2">Taux de Réussite</h3>
+                    <div id="success-rate" class="text-5xl font-bold mb-2">0%</div>
+                    <p id="total-votes" class="text-sm opacity-70">0 élève a voté</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- VUE ÉLÈVE -->
+        <section id="view-eleve" class="hidden space-y-6">
+            <div id="eleve-waiting" class="bg-white p-12 rounded-xl shadow-sm border border-gray-200 text-center space-y-4">
+                <div class="text-64px">⏳</div>
+                <h2 class="text-2xl font-bold text-blue-school">En attente de la question...</h2>
+                <p class="text-gray-500">Le professeur prépare le sondage. Préparez-vous !</p>
+            </div>
+
+            <div id="eleve-active" class="hidden space-y-6">
+                <div class="bg-white p-6 rounded-xl shadow-md border-t-4 border-blue-school">
+                    <h2 id="display-question" class="text-2xl font-bold text-gray-800 mb-6">Question</h2>
+                    
+                    <div class="grid grid-cols-1 gap-4">
+                        <button onclick="submitVote('A')" id="btnA" class="btn-option w-full p-4 rounded-xl border-2 border-red-500 text-red-700 font-bold text-left flex justify-between items-center hover:bg-red-50">
+                            <span id="textA">Option A</span>
+                            <span class="bg-red-500 text-white px-3 py-1 rounded">A</span>
+                        </button>
+                        <button onclick="submitVote('B')" id="btnB" class="btn-option w-full p-4 rounded-xl border-2 border-blue-500 text-blue-700 font-bold text-left flex justify-between items-center hover:bg-blue-50">
+                            <span id="textB">Option B</span>
+                            <span class="bg-blue-500 text-white px-3 py-1 rounded">B</span>
+                        </button>
+                        <button onclick="submitVote('C')" id="btnC" class="btn-option w-full p-4 rounded-xl border-2 border-green-500 text-green-700 font-bold text-left flex justify-between items-center hover:bg-green-50">
+                            <span id="textC">Option C</span>
+                            <span class="bg-green-500 text-white px-3 py-1 rounded">C</span>
+                        </button>
+                        <button onclick="submitVote('D')" id="btnD" class="btn-option w-full p-4 rounded-xl border-2 border-yellow-500 text-yellow-700 font-bold text-left flex justify-between items-center hover:bg-yellow-50">
+                            <span id="textD">Option D</span>
+                            <span class="bg-yellow-500 text-white px-3 py-1 rounded">D</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Feedback (Juste/Faux) -->
+                <div id="feedback-panel" class="hidden p-6 rounded-xl text-center font-bold text-xl shadow-inner">
+                    <span id="feedback-text"></span>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- CONFIGURATION ---
+        // Le BroadcastChannel permet de communiquer entre onglets sur le même navigateur
+        const channel = new BroadcastChannel('edupoll_live');
+        
+        let pollData = {
+            question: '',
+            options: { A: '', B: '', C: '', D: '' },
+            correct: '',
+            active: false,
+            results: { A: 0, B: 0, C: 0, D: 0 },
+            voted: false // Pour l'état local de l'élève
+        };
+
+        // --- INITIALISATION DU GRAPHIQUE ---
+        const ctx = document.getElementById('resultsChart').getContext('2d');
+        const resultsChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['A', 'B', 'C', 'D'],
+                datasets: [{
+                    label: 'Votes',
+                    data: [0, 0, 0, 0],
+                    backgroundColor: ['#ef4444', '#3b82f6', '#22c55e', '#eab308'],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // --- GESTION DE LA VUE ---
+        function switchView(role) {
+            const btnProf = document.getElementById('btn-prof');
+            const btnEleve = document.getElementById('btn-eleve');
+            const viewProf = document.getElementById('view-prof');
+            const viewEleve = document.getElementById('view-eleve');
+
+            if (role === 'prof') {
+                viewProf.classList.remove('hidden');
+                viewEleve.classList.add('hidden');
+                btnProf.classList.add('bg-white', 'text-blue-800', 'shadow');
+                btnEleve.classList.remove('bg-white', 'text-blue-800', 'shadow');
+            } else {
+                viewEleve.classList.remove('hidden');
+                viewProf.classList.add('hidden');
+                btnEleve.classList.add('bg-white', 'text-blue-800', 'shadow');
+                btnProf.classList.remove('bg-white', 'text-blue-800', 'shadow');
+            }
+        }
+
+        // --- LOGIQUE PROFESSEUR ---
+        function broadcastQuestion() {
+            const question = document.getElementById('prof-question').value;
+            const correct = document.querySelector('input[name="correct-choice"]:checked').value;
+            const options = {
+                A: document.getElementById('optA').value || 'Option A',
+                B: document.getElementById('optB').value || 'Option B',
+                C: document.getElementById('optC').value || 'Option C',
+                D: document.getElementById('optD').value || 'Option D'
+            };
+
+            if (!question) { alert("Veuillez entrer une question !"); return; }
+
+            pollData = {
+                type: 'NEW_QUESTION',
+                question,
+                options,
+                correct,
+                active: true,
+                results: { A: 0, B: 0, C: 0, D: 0 }
+            };
+
+            updateProfStats();
+            channel.postMessage(pollData);
+            alert("Sondage diffusé aux élèves !");
+        }
+
+        function resetPoll() {
+            channel.postMessage({ type: 'RESET' });
+            pollData.results = { A: 0, B: 0, C: 0, D: 0 };
+            updateProfStats();
+            document.getElementById('prof-question').value = '';
+        }
+
+        function updateProfStats() {
+            // Update Chart
+            resultsChart.data.datasets[0].data = [
+                pollData.results.A, 
+                pollData.results.B, 
+                pollData.results.C, 
+                pollData.results.D
+            ];
+            resultsChart.update();
+
+            // Stats
+            const total = Object.values(pollData.results).reduce((a, b) => a + b, 0);
+            const correctVotes = pollData.results[pollData.correct] || 0;
+            const percentage = total === 0 ? 0 : Math.round((correctVotes / total) * 100);
+
+            document.getElementById('success-rate').innerText = `${percentage}%`;
+            document.getElementById('total-votes').innerText = `${total} élève${total > 1 ? 's ont' : ' a'} voté`;
+        }
+
+        // --- LOGIQUE ÉLÈVE ---
+        function submitVote(choice) {
+            if (pollData.voted) return;
+
+            pollData.voted = true;
+            // Bloquer les boutons
+            ['A', 'B', 'C', 'D'].forEach(opt => {
+                document.getElementById('btn' + opt).disabled = true;
+                document.getElementById('btn' + opt).style.opacity = '0.5';
+            });
+            document.getElementById('btn' + choice).style.opacity = '1';
+            document.getElementById('btn' + choice).classList.add('ring-4', 'ring-blue-school');
+
+            // Envoyer le vote au prof
+            channel.postMessage({ type: 'VOTE', choice: choice });
+
+            // Afficher le feedback immédiatement
+            showFeedback(choice);
+        }
+
+        function showFeedback(choice) {
+            const feedbackPanel = document.getElementById('feedback-panel');
+            const feedbackText = document.getElementById('feedback-text');
+            feedbackPanel.classList.remove('hidden');
+
+            if (choice === pollData.correct) {
+                feedbackPanel.className = "p-6 rounded-xl text-center font-bold text-xl shadow-inner bg-green-100 text-green-700 border-2 border-green-500";
+                feedbackText.innerHTML = "✅ Juste ! (إجابة صحيحة)<br><span class='text-sm font-normal'>Bravo, vous avez bien compris.</span>";
+            } else {
+                feedbackPanel.className = "p-6 rounded-xl text-center font-bold text-xl shadow-inner bg-red-100 text-red-700 border-2 border-red-500";
+                feedbackText.innerHTML = `❌ Faux (إجابة خاطئة)<br><span class='text-sm font-normal'>La bonne réponse était la ${pollData.correct}.</span>`;
+            }
+        }
+
+        // --- RÉCEPTION DES MESSAGES ---
+        channel.onmessage = (event) => {
+            const msg = event.data;
+
+            if (msg.type === 'NEW_QUESTION') {
+                // Pour l'élève
+                pollData.question = msg.question;
+                pollData.options = msg.options;
+                pollData.correct = msg.correct;
+                pollData.voted = false;
+
+                document.getElementById('eleve-waiting').classList.add('hidden');
+                document.getElementById('eleve-active').classList.remove('hidden');
+                document.getElementById('feedback-panel').classList.add('hidden');
+                
+                document.getElementById('display-question').innerText = msg.question;
+                document.getElementById('textA').innerText = msg.options.A;
+                document.getElementById('textB').innerText = msg.options.B;
+                document.getElementById('textC').innerText = msg.options.C;
+                document.getElementById('textD').innerText = msg.options.D;
+
+                // Réinitialiser l'état des boutons
+                ['A', 'B', 'C', 'D'].forEach(opt => {
+                    const btn = document.getElementById('btn' + opt);
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.classList.remove('ring-4', 'ring-blue-school');
+                });
+            }
+
+            if (msg.type === 'VOTE') {
+                // Pour le prof
+                pollData.results[msg.choice]++;
+                updateProfStats();
+            }
+
+            if (msg.type === 'RESET') {
+                document.getElementById('eleve-waiting').classList.remove('hidden');
+                document.getElementById('eleve-active').classList.add('hidden');
+                pollData.voted = false;
+            }
+        };
+
+    </script>
+</body>
+</html>
